@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>භූගෝල විද්‍යාව - 2 පාඩම - ප්‍රශ්න පත්‍රය</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a2a6c;
+            --accent: #f39c12;
+            --success: #27ae60;
+            --danger: #c0392b;
+            --bg: #f4f7f6;
+        }
+        body { font-family: 'Iskoola Pota', sans-serif; background: var(--bg); padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .header { text-align: center; border-bottom: 4px solid var(--primary); margin-bottom: 30px; padding-bottom: 10px; }
+        .question-block { margin-bottom: 25px; padding: 20px; border: 1px solid #eee; border-radius: 8px; position: relative; }
+        .q-text { font-weight: bold; font-size: 1.1em; color: var(--primary); margin-bottom: 15px; display: block; }
+        .option { display: block; margin: 10px 0; padding: 12px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .option:hover { background: #f0f0f0; }
+        .correct { background-color: #d4edda !important; border-color: #c3e6cb; font-weight: bold; }
+        .wrong { background-color: #f8d7da !important; border-color: #f5c6cb; }
+        
+        /* Edit Mode */
+        .edit-input { width: 100%; padding: 10px; margin: 5px 0; border: 2px solid var(--accent); border-radius: 5px; display: none; box-sizing: border-box; }
+        .is-editing .edit-input { display: block; }
+        .is-editing .q-text, .is-editing .option-label { display: none; }
+
+        .control-panel { position: sticky; bottom: 20px; background: rgba(26, 42, 108, 0.95); padding: 15px; border-radius: 15px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; z-index: 1000; box-shadow: 0 -5px 15px rgba(0,0,0,0.2); }
+        button { padding: 12px 20px; border: none; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-check { background: var(--success); }
+        .btn-edit { background: var(--accent); }
+        .btn-pdf { background: var(--danger); }
+        .btn-word { background: #2b579a; }
+        .btn-save { background: #000; display: none; }
+        #score-display { color: #fff; font-size: 1.2em; display: flex; align-items: center; margin-right: 20px; }
+
+        @media print { .control-panel { display: none; } }
+    </style>
+</head>
+<body>
+
+<div class="container" id="quiz-area">
+    <div class="header">
+        <h1>භූගෝල විද්‍යාව - 10 ශ්‍රේණිය</h1>
+        <h2>2 වන පරිච්ඡේදය: පෘථිවියේ ප්‍රධාන භෞතික ලක්ෂණ</h2>
+    </div>
+    <form id="quizForm">
+        <div id="questions-container"></div>
+    </form>
+</div>
+
+<div class="control-panel">
+    <div id="score-display">ලකුණු: -- / 40</div>
+    <button type="button" class="btn-check" onclick="checkAnswers()">පිළිතුරු පරීක්ෂා කරන්න</button>
+    <button type="button" class="btn-edit" id="editBtn" onclick="verifyTeacher()">සංස්කරණය</button>
+    <button type="button" class="btn-save" id="saveBtn" onclick="saveEdits()">සියල්ල සුරකින්න</button>
+    <button type="button" class="btn-pdf" onclick="generatePDF()">PDF ලෙස ලබාගන්න</button>
+    <button type="button" class="btn-word" onclick="generateWord()">Word ලෙස ලබාගන්න</button>
+</div>
+
+<script>
+    let quizData = [
+        { q: "පෘථිවියේ භූ රූපණයේ පවතින විවිධත්වය හඳුන්වන්නේ කුමන නමකින්ද?", a: ["දේශගුණය", "භූ විෂමතාව", "පාරිසරික විපර්යාසය", "භූ තැටි චලනය"], c: 1 },
+        { q: "පෘථිවියේ මුළු මතුපිටින් ගොඩබිම් ප්‍රමාණය ප්‍රතිශතයක් ලෙස කොපමණද?", a: ["71%", "50%", "29%", "45%"], c: 2 },
+        { q: "ලොව විශාලතම මහාද්වීපය කුමක්ද?", a: ["අප්‍රිකාව", "ඇන්ටාක්ටිකාව", "උතුරු ඇමරිකාව", "ආසියාව"], c: 3 },
+        { q: "ආසියා මහාද්වීපය ලොව මුළු ගොඩබිම් ප්‍රමාණයෙන් කොපමණ ප්‍රතිශතයක් ගනීද?", a: ["29.5%", "20.2%", "16.5%", "12.0%"], c: 0 },
+        { q: "විශාලත්වයෙන් දෙවන ස්ථානය ගන්නා මහාද්වීපය කුමක්ද?", a: ["යුරෝපය", "අප්‍රිකාව", "ඕස්ට්‍රේලියාව", "දකුණු ඇමරිකාව"], c: 1 },
+        { q: "ලොව කුඩාම මහාද්වීපය ලෙස සැලකෙන්නේ කුමක්ද?", a: ["යුරෝපය", "ඇන්ටාක්ටිකාව", "ඕස්ට්‍රේලියාව", "දකුණු ඇමරිකාව"], c: 2 },
+        { q: "පෘථිවි තලයෙන් සාගර සහ මුහුදු වලින් වැසී ඇති ප්‍රතිශතය?", a: ["29%", "71%", "80%", "65%"], c: 1 },
+        { q: "ලොව විශාලතම සාගරය කුමක්ද?", a: ["අත්ලාන්තික් සාගරය", "ඉන්දියන් සාගරය", "පැසිෆික් සාගරය", "ආක්ටික් සාගරය"], c: 2 },
+        { q: "ලොව කුඩාම සාගරය කුමක්ද?", a: ["දකුණු සාගරය", "ආක්ටික් සාගරය", "ඉන්දියන් සාගරය", "අත්ලාන්තික් සාගරය"], c: 1 },
+        { q: "ලොව උසම කඳුවැටිය කුමක්ද?", a: ["ඇල්ප්ස්", "හිමාල", "අන්දීස්", "රොකී"], c: 1 },
+        { q: "දකුණු ඇමරිකාවේ පිහිටි ප්‍රධාන කඳුවැටිය කුමක්ද?", a: ["හිමාලය", "අන්දීස්", "ඇපලේචියන්", "යූරල්"], c: 1 },
+        { q: "ලොව උසම සානුව ලෙස සැලකෙන්නේ කුමක්ද?", a: ["ඩෙකෑන් සානුව", "කොලරාඩෝ සානුව", "ටිබෙට් සානුව", "ඉතියෝපියානු සානුව"], c: 2 },
+        { q: "ආසියාවේ පිහිටි විශාලතම තැනිතලාව කුමක්ද?", a: ["ඇමසන් තැනිතලාව", "මහා සයිබීරියානු තැනිතලාව", "ප්‍රේරි තැනිතලාව", "ගංගා නම් තැනිතලාව"], c: 1 },
+        { q: "ලොව දිගම ගඟ කුමක්ද?", a: ["ඇමසන්", "යැංසි", "නයිල්", "මිසිසිපි"], c: 2 },
+        { q: "ලොව විශාලතම මිරිදිය විල කුමක්ද?", a: ["වික්ටෝරියා විල", "සුපීරියර් විල", "බයිකල් විල", "කැස්පියන් මුහුද"], c: 1 },
+        { q: "යම් ස්ථානයක වසර 30-35 ක කාලයක් පවතින වායුගෝලීය තත්ත්වය?", a: ["කාලගුණය", "දේශගුණය", "පීඩනය", "ආර්ද්‍රතාව"], c: 1 },
+        { q: "නිවර්තන කලාපීය දේශගුණයේ සාමාන්‍ය උෂ්ණත්වය සෙල්සියස් කීයකට වඩා වැඩිද?", a: ["10°C", "15°C", "18°C", "25°C"], c: 2 },
+        { q: "නිවර්තන වර්ෂා වනාන්තර දේශගුණයට උදාහරණයක් වන්නේ?", a: ["සහරා ප්‍රදේශය", "ඇමසන් ද්‍රෝණිය", "සයිබීරියාව", "මධ්‍යධරණී වෙරළ"], c: 1 },
+        { q: "වසර පුරා ශීතල දේශගුණයක් ඇති කලාපය කුමක්ද?", a: ["නිවර්තන", "සෞම්‍ය", "ශීත (ධ්‍රැවාසන්න)", "මෝසම්"], c: 2 },
+        { q: "කර්කටක නිවර්තනය සහ මකර නිවර්තනය අතර කලාපය?", a: ["සෞම්‍ය කලාපය", "ශීත කලාපය", "නිවර්තන කලාපය", "අර්ධ ශීත කලාපය"], c: 2 },
+        { q: "වර්ෂාපතනය මි.මී. 250 ට වඩා අඩු දේශගුණ වර්ගය?", a: ["මෝසම්", "කාන්තාර", "මධ්‍යධරණී", "සැවනා"], c: 1 },
+        { q: "යුරෝපයේ පිහිටි ප්‍රධාන කඳුවැටිය කුමක්ද?", a: ["හිමාලය", "රොකී", "ඇල්ප්ස්", "අන්දීස්"], c: 2 },
+        { q: "උතුරු ඇමරිකාවේ පිහිටි ප්‍රධාන කඳුවැටිය කුමක්ද?", a: ["රොකී", "ඇට්ලස්", "අන්දීස්", "ඇල්ප්ස්"], c: 0 },
+        { q: "ආසියාවේ පිහිටි ප්‍රධාන සානුවක් වන්නේ?", a: ["අප්‍රිකානු සානුව", "ඩෙකෑන් සානුව", "බ්‍රසීල සානුව", "මධ්‍යම සානුව"], c: 1 },
+        { q: "දකුණු ඇමරිකාවේ පිහිටි විශාලතම තැනිතලාව?", a: ["සයිබීරියානු", "ඇමසන්", "ප්‍රේරි", "ස්ටෙප්ස්"], c: 1 },
+        { q: "ආසියාවේ දිගම ගඟ කුමක්ද?", a: ["ගංගා", "යැංසි", "ඉන්දු", "මීකොං"], c: 1 },
+        { q: "ලොව ගැඹුරුම විල කුමක්ද?", a: ["බයිකල් විල", "සුපීරියර් විල", "මළ මුහුද", "වික්ටෝරියා විල"], c: 0 },
+        { q: "සෞම්‍ය කලාපීය තෘණ භූමි උතුරු ඇමරිකාවේ හඳුන්වන නම?", a: ["සැවනා", "ප්‍රේරි", "ස්ටෙප්ස්", "පම්පාස්"], c: 1 },
+        { q: "අප්‍රිකාවේ පිහිටි ප්‍රධාන ගඟක් නොවන්නේ?", a: ["නයිල්", "කොංගෝ", "මිසිසිපි", "නයිජර්"], c: 2 },
+        { q: "ඕස්ට්‍රේලියාවේ පිහිටි ප්‍රධාන ගංගා පද්ධතිය?", a: ["මරේ-ඩාලිං", "සැම්බේසි", "ඩැනියුබ්", "වොල්ගා"], c: 0 },
+        { q: "නිවර්තන තෘණ භූමි හඳුන්වන නම?", a: ["ප්‍රේරි", "සැවනා", "ටයිගා", "ටුන්ඩ්‍රා"], c: 1 },
+        { q: "දකුණු ඇමරිකාවේ පිහිටි ප්‍රධාන ගඟ කුමක්ද?", a: ["මිසිසිපි", "ඇමසන්", "නයිල්", "යැංසි"], c: 1 },
+        { q: "යුරෝපයේ දිගම ගඟ කුමක්ද?", a: ["ඩැනියුබ්", "රයින්", "වොල්ගා", "පෝ"], c: 2 },
+        { q: "ආක්ටික් වෘත්තයෙන් උතුරට වන්නට ඇති දේශගුණය?", a: ["ටුන්ඩ්‍රා", "සෞම්‍ය", "මධ්‍යධරණී", "මෝසම්"], c: 0 },
+        { q: "ධ්‍රැවාසන්න ප්‍රදේශවල වර්ෂාපතනය ලැබෙන ආකාරය?", a: ["අධික වර්ෂාව", "හිම පතනය", "මීදුම", "මෝසම් වැසි"], c: 1 },
+        { q: "සෞම්‍ය කලාපයේ උෂ්ණත්වය සාමාන්‍යයෙන් කීයක් පමණ වේද?", a: ["0°C - 20°C", "20°C - 40°C", "10°C - 20°C", "සෘතු අනුව වෙනස් වේ"], c: 3 },
+        { q: "අප්‍රිකාවේ පිහිටි ප්‍රධාන කඳුවැටිය කුමක්ද?", a: ["ඩ්‍රැකන්ස්බර්ග්", "හිමාලය", "යූරල්", "ඇල්ප්ස්"], c: 0 },
+        { q: "පැසිෆික් සාගරය ලොව මුළු ජල ප්‍රමාණයෙන් කොපමණක් ගනීද?", a: ["1/2", "1/3", "1/4", "2/3"], c: 1 },
+        { q: "පෘථිවියේ විශාලම භූ රූප ලක්ෂණ මොනවාද?", a: ["කඳු සහ සානු", "මහාද්වීප සහ සාගර", "ගංගා සහ විල්", "තැනිතලා"], c: 1 },
+        { q: "ටිබෙට් සානුව පිහිටා ඇත්තේ කුමන මහාද්වීපයේද?", a: ["අප්‍රිකාව", "යුරෝපය", "ආසියාව", "ඕස්ට්‍රේලියාව"], c: 2 }
+    ];
+
+    function renderQuestions() {
+        const container = document.getElementById('questions-container');
+        container.innerHTML = '';
+        quizData.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'question-block';
+            div.id = `q-block-${index}`;
+            let optionsHtml = '';
+            item.a.forEach((opt, i) => {
+                optionsHtml += `
+                    <label class="option">
+                        <input type="radio" name="q${index}" value="${i}">
+                        <span class="option-label">${opt}</span>
+                        <input type="text" class="edit-input" data-q="${index}" data-a="${i}" value="${opt}">
+                    </label>
+                `;
+            });
+            div.innerHTML = `
+                <span class="q-text">${index + 1}. ${item.q}</span>
+                <input type="text" class="edit-input q-edit-field" data-q="${index}" value="${item.q}">
+                <div class="options-list">${optionsHtml}</div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function verifyTeacher() {
+        const password = prompt("සංස්කරණය සඳහා රහස් අංකය (Password) ඇතුළත් කරන්න:");
+        if (password === "4112") {
+            document.getElementById('quiz-area').classList.add('is-editing');
+            document.getElementById('editBtn').style.display = 'none';
+            document.getElementById('saveBtn').style.display = 'inline-block';
+        } else {
+            alert("රහස් අංකය වැරදියි!");
+        }
+    }
+
+    function saveEdits() {
+        document.querySelectorAll('.q-edit-field').forEach(input => {
+            quizData[input.dataset.q].q = input.value;
+        });
+        document.querySelectorAll('.edit-input:not(.q-edit-field)').forEach(input => {
+            quizData[input.dataset.q].a[input.dataset.a] = input.value;
+        });
+        document.getElementById('quiz-area').classList.remove('is-editing');
+        document.getElementById('editBtn').style.display = 'inline-block';
+        document.getElementById('saveBtn').style.display = 'none';
+        renderQuestions();
+        alert("සියලු වෙනස්කම් සාර්ථකව සුරැකුණි!");
+    }
+
+    function checkAnswers() {
+        let score = 0;
+        quizData.forEach((item, index) => {
+            const selected = document.querySelector(`input[name="q${index}"]:checked`);
+            const opts = document.getElementById(`q-block-${index}`).querySelectorAll('.option');
+            opts.forEach(o => o.classList.remove('correct', 'wrong'));
+            if (selected) {
+                if (parseInt(selected.value) === item.c) {
+                    score++;
+                    selected.parentElement.classList.add('correct');
+                } else {
+                    selected.parentElement.classList.add('wrong');
+                    opts[item.c].classList.add('correct');
+                }
+            } else {
+                opts[item.c].classList.add('correct');
+            }
+        });
+        document.getElementById('score-display').innerText = `ලකුණු: ${score} / 40`;
+    }
+
+    function generatePDF() {
+        const element = document.getElementById('quiz-area');
+        html2pdf().from(element).set({
+            margin: 10,
+            filename: 'Geography_Chapter_02_Quiz.pdf',
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        }).save();
+    }
+
+    function generateWord() {
+        let content = document.getElementById('quiz-area').innerText;
+        let blob = new Blob(['\ufeff', content], { type: 'application/msword' });
+        let url = URL.createObjectURL(blob);
+        let link = document.createElement('a');
+        link.href = url;
+        link.download = 'Geography_Quiz.doc';
+        link.click();
+    }
+
+    renderQuestions();
+</script>
+</body>
+</html>
